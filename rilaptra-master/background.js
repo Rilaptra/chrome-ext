@@ -459,6 +459,21 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           sendResponse(result);
           return;
         }
+        case "CHECK_UPDATES": {
+          const result = await checkLatestRelease();
+          sendResponse(result);
+          return;
+        }
+        case "CLEAR_BADGE": {
+          await chrome.action.setBadgeText({ text: "" });
+          sendResponse({ ok: true });
+          return;
+        }
+        case "AUTO_UPDATE": {
+          const result = await handleAutoUpdate();
+          sendResponse(result);
+          return;
+        }
         default: {
           sendResponse({ ok: false, error: `Unknown message type: ${message.type}` });
         }
@@ -516,19 +531,40 @@ async function checkLatestRelease() {
       checkedAt: new Date().toISOString()
     };
 
-    const { seenReleaseTag } = await chrome.storage.local.get("seenReleaseTag");
+    const installedVersion = chrome.runtime.getManifest().version;
     await chrome.storage.local.set({ latestRelease });
 
-    if (isNewerReleaseTag(latestRelease.tag, seenReleaseTag)) {
+    if (isNewerReleaseTag(latestRelease.tag, installedVersion)) {
       await chrome.action.setBadgeText({ text: "NEW" });
       await chrome.action.setBadgeBackgroundColor({ color: "#3b82f6" });
     } else {
       await chrome.action.setBadgeText({ text: "" });
     }
 
-    return { ok: true, latestRelease };
+    return { ok: true, latestRelease, installedVersion };
   } catch (error) {
     return { ok: false, error: error.message };
+  }
+}
+
+async function handleAutoUpdate() {
+  try {
+    const res = await chrome.runtime.sendNativeMessage("com.rilaptra.updater", {
+      action: "update"
+    });
+    if (res?.ok) {
+      await chrome.action.setBadgeText({ text: "" });
+      if (res.tag) {
+        await chrome.storage.local.set({ seenReleaseTag: res.tag });
+      }
+      setTimeout(() => chrome.runtime.reload(), 250);
+      return { ok: true, reloading: true, tag: res.tag || "" };
+    }
+    return { ok: false, error: res?.error || "Updater failed." };
+  } catch (error) {
+    const msg = error?.message || String(error);
+    const needsHostSetup = /not found|forbidden|specified native messaging host/i.test(msg);
+    return { ok: false, needsHostSetup, error: msg };
   }
 }
 
@@ -551,16 +587,5 @@ chrome.runtime.onStartup.addListener(async () => {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAME) {
     checkLatestRelease();
-  }
-});
-
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type === "CHECK_UPDATES") {
-    checkLatestRelease().then(sendResponse);
-    return true;
-  }
-  if (message?.type === "CLEAR_BADGE") {
-    chrome.action.setBadgeText({ text: "" }).then(() => sendResponse({ ok: true }));
-    return true;
   }
 });

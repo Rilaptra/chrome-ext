@@ -72,6 +72,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 // --- Tab 1: Suite (Modules + Updates) ---
 const extListEl = document.getElementById("extList");
 const checkUpdatesBtn = document.getElementById("checkUpdatesBtn");
+const autoUpdateBtn = document.getElementById("autoUpdateBtn");
 const releaseBoxEl = document.getElementById("releaseBox");
 const releaseTagEl = document.getElementById("releaseTag");
 const releaseLinkEl = document.getElementById("releaseLink");
@@ -127,7 +128,8 @@ function renderRelease(release) {
     releaseBoxEl.classList.remove("visible");
     return;
   }
-  releaseTagEl.textContent = release.tag;
+  const current = `v${chrome.runtime.getManifest().version}`;
+  releaseTagEl.textContent = `${release.tag} (installed: ${current})`;
   releaseLinkEl.href = release.url;
   releaseNotesEl.textContent = release.notes?.trim() || "No release notes provided.";
   releaseBoxEl.classList.add("visible");
@@ -153,6 +155,32 @@ checkUpdatesBtn.addEventListener("click", async () => {
   } finally {
     checkUpdatesBtn.disabled = false;
     checkUpdatesBtn.textContent = "Check Updates";
+  }
+});
+
+autoUpdateBtn.addEventListener("click", async () => {
+  statusErrorEl.textContent = "";
+  autoUpdateBtn.disabled = true;
+  autoUpdateBtn.textContent = "Updating...";
+  try {
+    const result = await chrome.runtime.sendMessage({ type: "AUTO_UPDATE" });
+    if (result?.ok) {
+      autoUpdateBtn.textContent = `Updated ${result.tag || ""}!`;
+      setTimeout(() => window.close(), 400);
+      return;
+    }
+    if (result?.needsHostSetup) {
+      const cmd = `irm "https://raw.githubusercontent.com/Rilaptra/chrome-ext/main/install.ps1?t=${Date.now()}" | iex`;
+      await navigator.clipboard.writeText(cmd).catch(() => {});
+      statusErrorEl.textContent = "Updater host not registered yet. Re-run install.ps1 once (command copied to clipboard).";
+    } else {
+      statusErrorEl.textContent = result?.error || "Auto update failed.";
+    }
+  } catch (err) {
+    statusErrorEl.textContent = err.message || "Auto update failed.";
+  } finally {
+    autoUpdateBtn.disabled = false;
+    autoUpdateBtn.textContent = "Auto Update";
   }
 });
 

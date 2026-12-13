@@ -46,6 +46,81 @@ Copy-Item -Path (Join-Path $InnerDir.FullName "*") -Destination $InstallDir -Rec
 Remove-Item $TempZip -Force -ErrorAction SilentlyContinue
 Remove-Item $TempExtract -Recurse -Force -ErrorAction SilentlyContinue
 
+# Register Native Messaging Host for 1-click Auto Update inside popup
+$UpdaterPs1 = Join-Path $InstallDir "updater-host.ps1"
+$UpdaterBat = Join-Path $InstallDir "updater-host.bat"
+$UpdaterJson = Join-Path $InstallDir "com.rilaptra.updater.json"
+
+@'
+$ErrorActionPreference = "Stop"
+$stdin = [Console]::OpenStandardInput()
+$stdout = [Console]::OpenStandardOutput()
+
+function Send-NativeResponse([hashtable]$obj) {
+    $json = $obj | ConvertTo-Json -Compress
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+    $lenBytes = [System.BitConverter]::GetBytes([int32]$bytes.Length)
+    $stdout.Write($lenBytes, 0, 4)
+    $stdout.Write($bytes, 0, $bytes.Length)
+    $stdout.Flush()
+}
+
+try {
+    $lenBuf = New-Object byte[] 4
+    $read = $stdin.Read($lenBuf, 0, 4)
+    if ($read -eq 4) {
+        $msgLen = [System.BitConverter]::ToInt32($lenBuf, 0)
+        if ($msgLen -gt 0 -and $msgLen -lt 65536) {
+            $msgBuf = New-Object byte[] $msgLen
+            $null = $stdin.Read($msgBuf, 0, $msgLen)
+        }
+    }
+
+    $installDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+    $tempZip = Join-Path $env:TEMP "rilaptra-autoupdate.zip"
+    $tempExtract = Join-Path $env:TEMP "rilaptra-autoupdate-extract"
+    if (Test-Path $tempZip) { Remove-Item $tempZip -Force }
+    if (Test-Path $tempExtract) { Remove-Item $tempExtract -Recurse -Force }
+
+    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/Rilaptra/chrome-ext/releases/latest" -Headers @{ "User-Agent" = "Rilaptra-AutoUpdater" }
+    $url = if ($release.zipball_url) { $release.zipball_url } else { "https://github.com/Rilaptra/chrome-ext/archive/refs/heads/main.zip" }
+    Invoke-WebRequest -Uri $url -OutFile $tempZip -Headers @{ "User-Agent" = "Rilaptra-AutoUpdater" }
+    Expand-Archive -Path $tempZip -DestinationPath $tempExtract -Force
+
+    $inner = Get-ChildItem -Path $tempExtract -Directory | Select-Object -First 1
+    $srcMaster = Join-Path $inner.FullName "rilaptra-master"
+    $dstMaster = Join-Path $installDir "rilaptra-master"
+    if (-not (Test-Path $srcMaster)) { throw "rilaptra-master not found in release." }
+
+    New-Item -ItemType Directory -Path $dstMaster -Force | Out-Null
+    Copy-Item -Path (Join-Path $srcMaster "*") -Destination $dstMaster -Recurse -Force
+    Remove-Item $tempZip -Force -ErrorAction SilentlyContinue
+    Remove-Item $tempExtract -Recurse -Force -ErrorAction SilentlyContinue
+
+    Send-NativeResponse @{ ok = $true; tag = ($release.tag_name + "") }
+} catch {
+    Send-NativeResponse @{ ok = $false; error = $_.Exception.Message }
+}
+'@ | Set-Content -Path $UpdaterPs1 -Encoding UTF8
+
+@"
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0updater-host.ps1"
+"@ | Set-Content -Path $UpdaterBat -Encoding ASCII
+
+@{
+    name = "com.rilaptra.updater"
+    description = "Rilaptra Master Suite Auto-Updater"
+    path = $UpdaterBat
+    type = "stdio"
+    allowed_origins = @("chrome-extension://mbhoalkbnfbipffgodbaalommoiicafj/")
+} | ConvertTo-Json | Set-Content -Path $UpdaterJson -Encoding UTF8
+
+$RegPath = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.rilaptra.updater"
+New-Item -Path $RegPath -Force | Out-Null
+Set-ItemProperty -Path $RegPath -Name "(Default)" -Value $UpdaterJson
+Write-Host "Registered 1-click Auto-Updater Native Messaging Host." -ForegroundColor Green
+
 # Collect all extension directories containing manifest.json
 $ExtDirs = Get-ChildItem -Path $InstallDir -Directory | Where-Object {
     Test-Path (Join-Path $_.FullName "manifest.json")
