@@ -3,3 +3,5 @@ Thumbs.db
 *.pem
 *.crx
 *.zip
+dist/
+node_modules/

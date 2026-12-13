@@ -1,7 +1,11 @@
 const KNOWN_PREFIXES = [
+  "ai studio auto-settings",
+  "erzysh",
   "aistudio-autoset",
   "aistudio-bridge",
+  "z.ai paste splitter",
   "zai-paste-splitter",
+  "gform autofill",
   "gform-autofill",
   "rilaptra"
 ];

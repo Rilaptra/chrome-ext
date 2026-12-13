@@ -22,8 +22,9 @@ async function build() {
     process.exit(1);
   }
 
+  cpSync(join(dist, "content.js"), join(root, "content.js"));
   cpSync(join(root, "manifest.json"), join(dist, "manifest.json"));
-  console.log("✅ Build sukses → dist/");
+  console.log("✅ Build sukses → dist/ + content.js");
 }
 
 await build();
