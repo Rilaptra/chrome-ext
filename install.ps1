@@ -238,6 +238,7 @@ foreach ($extPath in $ExtDirs) {
     }
 
     if ($dialog) {
+        Start-Sleep -Milliseconds 700
         $editBox = Find-UIAElement -Parent $dialog -Name "Folder:" -ControlType ([System.Windows.Automation.ControlType]::Edit) -Scope ([System.Windows.Automation.TreeScope]::Children)
         if (-not $editBox) {
             $editCond = New-Object System.Windows.Automation.PropertyCondition(
@@ -250,10 +251,10 @@ foreach ($extPath in $ExtDirs) {
         if ($editBox) {
             try {
                 $editBox.SetFocus()
-                Start-Sleep -Milliseconds 100
+                Start-Sleep -Milliseconds 150
                 $valPat = $editBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
                 $valPat.SetValue($extPath)
-                Start-Sleep -Milliseconds 150
+                Start-Sleep -Milliseconds 200
                 if ($valPat.Current.Value -eq $extPath) {
                     $setOk = $true
                 }
@@ -263,11 +264,11 @@ foreach ($extPath in $ExtDirs) {
             [System.Windows.Forms.Clipboard]::SetText($extPath)
             Start-Sleep -Milliseconds 150
             [System.Windows.Forms.SendKeys]::SendWait("^a^v")
-            Start-Sleep -Milliseconds 150
+            Start-Sleep -Milliseconds 200
         }
 
         $selectBtn = Find-UIAElement -Parent $dialog -Name "Select Folder" -ControlType ([System.Windows.Automation.ControlType]::Button) -Scope ([System.Windows.Automation.TreeScope]::Children)
-        for ($attempt = 0; $attempt -lt 3; $attempt++) {
+        for ($attempt = 0; $attempt -lt 8; $attempt++) {
             if ($selectBtn) {
                 try {
                     $selPat = $selectBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
@@ -279,7 +280,7 @@ foreach ($extPath in $ExtDirs) {
                 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
             }
 
-            Start-Sleep -Milliseconds 350
+            Start-Sleep -Milliseconds 500
             $stillOpen = $chromeWin.FindFirst([System.Windows.Automation.TreeScope]::Children, $condDialog)
             if (-not $stillOpen) {
                 $stillOpen = $Root.FindFirst([System.Windows.Automation.TreeScope]::Children, $condDialog)
@@ -287,7 +288,13 @@ foreach ($extPath in $ExtDirs) {
             if (-not $stillOpen) { break }
             $selectBtn = Find-UIAElement -Parent $stillOpen -Name "Select Folder" -ControlType ([System.Windows.Automation.ControlType]::Button) -Scope ([System.Windows.Automation.TreeScope]::Children)
         }
-        Start-Sleep -Milliseconds 500
+        if ($stillOpen) {
+            try {
+                $winPat = $stillOpen.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+                $winPat.Close()
+            } catch { }
+        }
+        Start-Sleep -Milliseconds 600
     } else {
         Write-Warning "Folder dialog did not appear for $extPath"
     }
