@@ -141,17 +141,38 @@ Whenever Riz asks to **modify existing files, create/scaffold project files, del
     });
   }
 
-  function findByText(selector, text) {
-    const els = document.querySelectorAll(selector);
+  function findLeafByText(exactText, root = document) {
+    const els = root.querySelectorAll("span, label, p, h1, h2, h3, h4, div, button, a");
+    let best = null;
+    let bestLen = Infinity;
     for (const el of els) {
-      if (el.textContent && el.textContent.trim().includes(text)) {
-        return el;
+      if (el.closest(".cdk-overlay-backdrop")) continue;
+      const raw = (el.textContent || "").trim();
+      if (!raw) continue;
+      const firstLine = raw.split("\n")[0].trim();
+      if (raw === exactText || firstLine === exactText) {
+        if (raw.length < bestLen) {
+          best = el;
+          bestLen = raw.length;
+        }
       }
+    }
+    return best;
+  }
+
+  function findRowControl(labelEl, controlSelector) {
+    let cur = labelEl;
+    for (let depth = 0; depth < 6 && cur && cur !== document.body; depth++) {
+      const matches = cur.querySelectorAll(controlSelector);
+      if (matches.length === 1) return matches[0];
+      if (matches.length > 1) return null;
+      cur = cur.parentElement;
     }
     return null;
   }
 
   function setNativeValue(el, value) {
+    el.focus();
     const proto =
       el.tagName === "TEXTAREA"
         ? HTMLTextAreaElement.prototype
@@ -164,117 +185,147 @@ Whenever Riz asks to **modify existing files, create/scaffold project files, del
     }
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new Event("blur", { bubbles: true }));
   }
 
-  async function setToggle(labelText, desiredState) {
-    const labelEl = findByText("span, div, label, p", labelText);
-    if (!labelEl) return;
-
-    const row = labelEl.closest("div[class*='row'], div[class*='item'], div[class*='setting'], ms-run-setting, div") || labelEl.parentElement;
-    if (!row) return;
-
-    const toggle =
-      row.querySelector('button[role="switch"], input[type="checkbox"], mat-slide-toggle button') ||
-      row.parentElement?.querySelector('button[role="switch"], input[type="checkbox"], mat-slide-toggle button');
-
-    if (!toggle) return;
-
-    const isChecked =
-      toggle.getAttribute("aria-checked") === "true" ||
-      toggle.checked === true ||
-      toggle.closest("mat-slide-toggle")?.classList.contains("mat-mdc-slide-toggle-checked");
-
-    if (Boolean(isChecked) !== desiredState) {
-      toggle.click();
-      await sleep(120);
-    }
-  }
-
-  async function setDropdown(labelText, optionText) {
-    const labelEl = findByText("span, div, label, p", labelText);
-    if (!labelEl) return;
-
-    const container = labelEl.closest("div[class*='setting'], div[class*='section'], div") || labelEl.parentElement;
-    if (!container) return;
-
-    const trigger =
-      container.querySelector('mat-select, [role="combobox"], button[aria-haspopup="listbox"]') ||
-      container.parentElement?.querySelector('mat-select, [role="combobox"], button[aria-haspopup="listbox"]');
-
-    if (!trigger) return;
-    if (trigger.textContent && trigger.textContent.trim().includes(optionText)) return;
-
-    trigger.click();
-    await sleep(200);
-
-    const option = await waitForElement(
-      () => findByText('mat-option, [role="option"]', optionText),
-      2000
-    );
-    if (option) {
-      option.click();
-      await sleep(150);
-    } else {
+  async function closeAnyOverlay() {
+    if (document.querySelector('[role="listbox"], .cdk-overlay-backdrop')) {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    }
-  }
-
-  async function expandAdvancedSettingsIfNeeded() {
-    const advBtn = findByText("button, div[role='button'], span", "Advanced settings");
-    if (!advBtn) return;
-    const outputInput = findOutputLengthInput();
-    if (!outputInput) {
-      advBtn.click();
+      const backdrop = document.querySelector(".cdk-overlay-backdrop");
+      if (backdrop) backdrop.click();
       await sleep(200);
     }
   }
 
-  function findOutputLengthInput() {
-    const label = findByText("span, div, label", "Output length");
-    if (!label) return null;
-    const container = label.closest("div[class*='setting'], div") || label.parentElement;
-    return (
-      container?.querySelector('input[type="number"], input') ||
-      container?.parentElement?.querySelector('input[type="number"], input') ||
-      null
+  async function setToggle(labelText, desiredState) {
+    const labelEl = findLeafByText(labelText);
+    if (!labelEl) return;
+
+    const switchSelector = 'button[role="switch"], input[role="switch"], input[type="checkbox"], mat-slide-toggle button';
+    const toggle = findRowControl(labelEl, switchSelector);
+    if (!toggle) return;
+
+    const slideHost = toggle.closest("mat-slide-toggle");
+    const isChecked =
+      toggle.getAttribute("aria-checked") === "true" ||
+      toggle.checked === true ||
+      slideHost?.classList.contains("mat-mdc-slide-toggle-checked") ||
+      slideHost?.classList.contains("mat-checked");
+
+    if (Boolean(isChecked) !== desiredState) {
+      toggle.click();
+      await sleep(150);
+    }
+  }
+
+  async function setDropdown(labelText, optionText) {
+    const labelEl = findLeafByText(labelText);
+    if (!labelEl) return;
+
+    const trigger = findRowControl(
+      labelEl,
+      'mat-select, [role="combobox"], button[aria-haspopup="listbox"]'
     );
+    if (!trigger) return;
+    if ((trigger.textContent || "").trim().includes(optionText)) return;
+
+    await closeAnyOverlay();
+    trigger.click();
+
+    const listbox = await waitForElement(
+      () => document.querySelector('[role="listbox"], .cdk-overlay-pane mat-option')?.closest('[role="listbox"], .cdk-overlay-pane'),
+      2500
+    );
+    if (!listbox) return;
+
+    const options = listbox.querySelectorAll('mat-option, [role="option"]');
+    let targetOption = null;
+    for (const opt of options) {
+      if ((opt.textContent || "").trim() === optionText || (opt.textContent || "").trim().includes(optionText)) {
+        targetOption = opt;
+        break;
+      }
+    }
+
+    if (targetOption) {
+      targetOption.click();
+      await waitForElement(() => !document.querySelector('[role="listbox"]'), 1500);
+      await sleep(150);
+    } else {
+      await closeAnyOverlay();
+    }
+  }
+
+  function findOutputLengthInput() {
+    const labelEl = findLeafByText("Output length");
+    if (!labelEl) return null;
+    return findRowControl(labelEl, 'input[type="number"], input');
+  }
+
+  async function expandAdvancedSettingsIfNeeded() {
+    if (findOutputLengthInput()) return;
+    const advEl = findLeafByText("Advanced settings");
+    if (!advEl) return;
+    const btn = advEl.closest('button, [role="button"], mat-expansion-panel-header') || advEl;
+    btn.click();
+    await sleep(250);
   }
 
   async function setSystemInstructions() {
-    const sysCard = findByText("button, div[role='button'], div[class*='card']", "System instructions");
-    if (!sysCard) return;
+    await closeAnyOverlay();
 
-    sysCard.click();
-    await sleep(300);
+    const sysEl = findLeafByText("System instructions");
+    if (!sysEl) return;
 
-    const dialog = await waitForElement(
-      () => document.querySelector('mat-dialog-container, [role="dialog"], .cdk-overlay-pane'),
-      3000
-    );
+    const clickable =
+      sysEl.closest('button, [role="button"], [tabindex="0"], ms-system-instructions-card') ||
+      sysEl.parentElement;
+    if (!clickable) return;
+
+    clickable.click();
+
+    const dialog = await waitForElement(() => {
+      const panes = document.querySelectorAll('mat-dialog-container, [role="dialog"], .cdk-overlay-pane');
+      for (const pane of panes) {
+        if ((pane.textContent || "").includes("System instructions")) return pane;
+      }
+      return null;
+    }, 3000);
     if (!dialog) return;
+
+    await sleep(200);
 
     const dropdown = dialog.querySelector('mat-select, [role="combobox"], button[aria-haspopup="listbox"]');
     if (dropdown) {
-      const currentText = dropdown.textContent?.trim() || "";
+      const currentText = (dropdown.textContent || "").trim();
       if (!currentText.includes("About")) {
         dropdown.click();
-        await sleep(200);
-
-        const aboutOption = await waitForElement(
-          () => findByText('mat-option, [role="option"]', "About"),
-          1500
+        const listbox = await waitForElement(
+          () => document.querySelector('[role="listbox"], .cdk-overlay-pane mat-option')?.closest('[role="listbox"], .cdk-overlay-pane'),
+          2000
         );
+
+        let aboutOption = null;
+        if (listbox) {
+          for (const opt of listbox.querySelectorAll('mat-option, [role="option"]')) {
+            if ((opt.textContent || "").trim() === "About") {
+              aboutOption = opt;
+              break;
+            }
+          }
+        }
 
         if (aboutOption) {
           aboutOption.click();
+          await waitForElement(() => !document.querySelector('[role="listbox"]'), 1500);
           await sleep(200);
         } else {
           document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-          await sleep(150);
+          await sleep(200);
           const textarea = dialog.querySelector("textarea");
           if (textarea) {
             setNativeValue(textarea, SYSTEM_INSTRUCTION_TEXT);
-            await sleep(150);
+            await sleep(200);
           }
         }
       }
@@ -282,18 +333,21 @@ Whenever Riz asks to **modify existing files, create/scaffold project files, del
       const textarea = dialog.querySelector("textarea");
       if (textarea && !textarea.value.includes("SYSTEM INITIALIZATION & CONTEXT")) {
         setNativeValue(textarea, SYSTEM_INSTRUCTION_TEXT);
-        await sleep(150);
+        await sleep(200);
       }
     }
 
     const closeBtn =
-      dialog.querySelector('button[aria-label*="Close" i], button mat-icon') ||
-      findByText("button", "close");
+      dialog.querySelector('button[aria-label*="Close" i]') ||
+      Array.from(dialog.querySelectorAll("button")).find((b) =>
+        (b.textContent || "").trim().toLowerCase() === "close"
+      );
     if (closeBtn) {
-      (closeBtn.closest("button") || closeBtn).click();
+      closeBtn.click();
     } else {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     }
+    await sleep(200);
   }
 
   async function applyAllSettings() {
@@ -302,12 +356,12 @@ Whenever Riz asks to **modify existing files, create/scaffold project files, del
 
     try {
       const panelReady = await waitForElement(
-        () => findByText("span, div, h2, h3", "Run settings"),
+        () => findLeafByText("Run settings"),
         10000
       );
       if (!panelReady) return;
 
-      await sleep(400);
+      await sleep(500);
 
       await setDropdown("Thinking level", TARGET_SETTINGS.thinkingLevel);
 
@@ -321,7 +375,7 @@ Whenever Riz asks to **modify existing files, create/scaffold project files, del
       const outputInput = findOutputLengthInput();
       if (outputInput && outputInput.value !== TARGET_SETTINGS.outputLength) {
         setNativeValue(outputInput, TARGET_SETTINGS.outputLength);
-        await sleep(100);
+        await sleep(150);
       }
 
       await setSystemInstructions();
