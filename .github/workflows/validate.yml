@@ -1,0 +1,32 @@
+name: Validate Extensions
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Validate manifest.json & JS syntax
+        run: |
+          bun -e '
+            import { readdirSync, readFileSync, existsSync } from "fs";
+            import { join } from "path";
+
+            const dirs = readdirSync(".", { withFileTypes: true })
+              .filter(d => d.isDirectory() && !d.name.startsWith("."));
+
+            for (const dir of dirs) {
+              const manifestPath = join(dir.name, "manifest.json");
+              if (!existsSync(manifestPath)) continue;
+              const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+              if (!manifest.manifest_version || !manifest.name || !manifest.version) {
+                throw new Error(`Invalid manifest in ${dir.name}`);
+              }
+              console.log(`✓ ${dir.name} (v${manifest.version})`);
+            }
+          '

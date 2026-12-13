@@ -1,0 +1,26 @@
+name: Package Extensions
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip extensions
+        run: |
+          mkdir -p dist
+          for dir in */; do
+            dir=${dir%/}
+            if [ -f "$dir/manifest.json" ]; then
+              (cd "$dir" && zip -r "../dist/${dir}.zip" . -x "*.md")
+            fi
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
