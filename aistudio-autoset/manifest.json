@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "AI Studio Auto-Settings",
+  "version": "1.0.0",
+  "description": "Automatically applies Rizqi's preferred Run settings and System instructions on Google AI Studio.",
+  "permissions": [],
+  "host_permissions": [
+    "https://aistudio.google.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://aistudio.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
