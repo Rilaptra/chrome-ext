@@ -8,6 +8,17 @@ Collection of lightweight, zero-dependency Chrome Extensions (Manifest V3) built
 - [`aistudio-bridge`](./aistudio-bridge) — Erzysh AI Studio MCP Bridge for connecting Google AI Studio to local MCP servers.
 - [`zai-paste-splitter`](./zai-paste-splitter) — Z.ai Paste Splitter for splitting large pastes into manageable chunks.
 - [`gform-autofill`](./gform-autofill) — GForm Autofill for automatically filling NPM, Nama, and Kelas fields in Google Forms.
+- [`rilaptra-controller`](./rilaptra-controller) — Rilaptra Extension Controller for toggling installed Rilaptra extensions and checking GitHub updates.
+
+## Quick Install (Windows PowerShell)
+
+Run the single-file installer to download, extract to `%LOCALAPPDATA%\Rilaptra\chrome-ext`, and launch Chrome with all extensions loaded:
+
+```powershell
+irm https://raw.githubusercontent.com/Rilaptra/chrome-ext/main/install.ps1 | iex
+```
+
+Or run [`install.ps1`](./install.ps1) locally.
 
 ## Quick Install (Unpacked)
 
