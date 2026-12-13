@@ -5,6 +5,8 @@ Collection of lightweight, zero-dependency Chrome Extensions (Manifest V3) built
 ## Extensions
 
 - [`aistudio-autoset`](./aistudio-autoset) — Automatically applies preferred Run settings and System instructions on Google AI Studio (`aistudio.google.com`).
+- [`aistudio-bridge`](./aistudio-bridge) — Erzysh AI Studio MCP Bridge for connecting Google AI Studio to local MCP servers.
+- [`zai-paste-splitter`](./zai-paste-splitter) — Z.ai Paste Splitter for splitting large pastes into manageable chunks.
 
 ## Quick Install (Unpacked)
 

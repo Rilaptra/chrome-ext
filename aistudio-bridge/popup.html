@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Erzysh AI Studio MCP Bridge</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup-shell">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon48.png" alt="Erzysh MCP Bridge" class="brand-icon" width="28" height="28" />
+          <div class="brand-copy">
+            <h1 class="brand-title">Erzysh MCP Bridge</h1>
+            <p class="brand-subtitle">AI Studio Native Function Calling</p>
+          </div>
+        </div>
+        <span id="status-pill" class="status-pill status-idle">Idle</span>
+      </header>
+
+      <section class="card">
+        <span class="section-label" id="preset-group-label">MCP Endpoint Preset</span>
+        <div class="preset-group" role="radiogroup" aria-labelledby="preset-group-label">
+          <button type="button" class="preset-btn" data-preset="local" aria-pressed="false">
+            <span class="preset-name">Local Ghost Agent</span>
+            <span class="preset-meta">127.0.0.1:3333/mcp &middot; Fastest coding (8 tools)</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="cloud" aria-pressed="false">
+            <span class="preset-name">Erzysh Cloud Hub</span>
+            <span class="preset-meta">erzysh.vercel.app/api/mcp &middot; Web + PC + Android</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="custom" aria-pressed="false">
+            <span class="preset-name">Custom URL</span>
+            <span class="preset-meta">Any Streamable HTTP / SSE MCP server</span>
+          </button>
+        </div>
+
+        <div id="custom-url-row" class="field hidden">
+          <label class="field-label" for="custom-url-input">Custom MCP Endpoint URL</label>
+          <input
+            id="custom-url-input"
+            type="url"
+            class="input"
+            placeholder="https://your-mcp-server.example/mcp"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <p class="field-hint">Custom hosts request optional browser access when you test or fetch tools.</p>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label" for="profile-select">Tool Profile</label>
+            <select id="profile-select" class="select">
+              <option value="all">all (Full Suite)</option>
+              <option value="coding">coding (Workspace)</option>
+              <option value="website">website (Erzysh CRUD &amp; Docs)</option>
+              <option value="academic">academic (Tugas &amp; Jadwal)</option>
+              <option value="desktop">desktop (PC Agent)</option>
+              <option value="mobile">mobile (Android UI)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="mode-select">Safety Mode</label>
+            <select id="mode-select" class="select">
+              <option value="manual">Manual (Default)</option>
+              <option value="auto-safe">Auto-Safe (Read-only auto)</option>
+              <option value="auto-all">Auto-All (Run everything)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mode-warning" class="alert alert-danger hidden" role="alert">
+          <strong>Auto-All Active:</strong> Write, edit, shell, and UI actions execute automatically. Use the HUD Pause
+          kill-switch anytime.
+        </div>
+
+        <div id="mode-info" class="field-hint">
+          Manual mode pauses on every detected AI Studio function call so you can inspect and click Run &amp; Fill.
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label class="field-label" for="token-input">Bearer Token (Optional)</label>
+            <span class="storage-badge">chrome.storage.local only</span>
+          </div>
+          <div class="token-row">
+            <input
+              id="token-input"
+              type="password"
+              class="input"
+              placeholder="Paste MCP_STATIC_BEARER_TOKEN / OAuth token"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="toggle-token-btn" class="icon-btn" title="Show or hide token">Show</button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input id="auto-submit-checkbox" type="checkbox" checked />
+          <span>Auto-click AI Studio Submit after filling Function response</span>
+        </label>
+      </section>
+
+      <section class="actions-stack">
+        <button type="button" id="test-btn" class="btn btn-primary">Test Connection</button>
+        <div class="btn-row">
+          <button type="button" id="copy-decls-btn" class="btn btn-secondary">
+            Copy AI Studio Function Declarations
+          </button>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="copy-prompt-btn" class="btn btn-ghost">Copy System Instruction Prompt</button>
+        </div>
+      </section>
+
+      <section id="result-box" class="result-box hidden" aria-live="polite">
+        <div class="result-header">
+          <span id="result-title" class="result-title"></span>
+          <span id="result-meta" class="result-meta"></span>
+        </div>
+        <p id="result-body" class="result-body"></p>
+        <div id="tools-preview" class="tools-preview hidden"></div>
+      </section>
+
+      <footer class="footer">
+        <span id="endpoint-preview" class="endpoint-preview" title="Active MCP URL"></span>
+        <span id="save-indicator" class="save-indicator">Saved</span>
+      </footer>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

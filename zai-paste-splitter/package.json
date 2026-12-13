@@ -1,0 +1,13 @@
+{
+    "name": "zai-paste-splitter",
+    "private": true,
+    "version": "1.0.0",
+    "type": "module",
+    "scripts": {
+        "build": "bun scripts/build.ts",
+        "dev": "bun scripts/build.ts --watch"
+    },
+    "devDependencies": {
+        "typescript": "^5.5.0"
+    }
+}

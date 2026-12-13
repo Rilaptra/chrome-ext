@@ -1,0 +1,20 @@
+{
+    "manifest_version": 3,
+    "name": "Z.ai Paste Splitter",
+    "version": "1.0.0",
+    "description": "Auto-split paste panjang jadi beberapa pesan di chat.z.ai",
+    "permissions": [
+        "clipboardWrite"
+    ],
+    "content_scripts": [
+        {
+            "matches": [
+                "https://chat.z.ai/*"
+            ],
+            "js": [
+                "content.js"
+            ],
+            "run_at": "document_start"
+        }
+    ]
+}
