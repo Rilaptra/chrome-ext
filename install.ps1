@@ -398,8 +398,32 @@ if ($updateBtn) {
     try {
         $updPat = $updateBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
         $updPat.Invoke()
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Milliseconds 800
     } catch { }
 }
+
+# Refresh Native Messaging allowed_origins after Chrome registers the extension ID
+$AllowedOrigins = @("chrome-extension://njnaiepbdebbekgaohnidjjplbabolmj/")
+if (Test-Path $userDataDir) {
+    Get-ChildItem -Path $userDataDir -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $spPath = Join-Path $_.FullName "Secure Preferences"
+        if (Test-Path $spPath) {
+            try {
+                $spJson = Get-Content $spPath -Raw | ConvertFrom-Json
+                $spJson.extensions.settings.PSObject.Properties | Where-Object { $_.Value.path -like "*rilaptra-master*" } | ForEach-Object {
+                    $origin = "chrome-extension://$($_.Name)/"
+                    if ($AllowedOrigins -notcontains $origin) { $AllowedOrigins += $origin }
+                }
+            } catch { }
+        }
+    }
+}
+@{
+    name = "com.rilaptra.updater"
+    description = "Rilaptra Master Suite Auto-Updater"
+    path = $UpdaterBat
+    type = "stdio"
+    allowed_origins = $AllowedOrigins
+} | ConvertTo-Json | Set-Content -Path $UpdaterJson -Encoding UTF8
 
 Write-Host "Done! All extensions processed." -ForegroundColor Green
