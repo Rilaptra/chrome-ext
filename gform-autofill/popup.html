@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GForm Autofill</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>GForm Autofill</h1>
+      <p class="subtitle">NPM, Nama &amp; Kelas</p>
+    </header>
+
+    <form id="profile-form">
+      <div class="field">
+        <label for="npm">NPM</label>
+        <input id="npm" type="text" placeholder="2505030142" required />
+      </div>
+
+      <div class="field">
+        <label for="nama">Nama</label>
+        <input id="nama" type="text" placeholder="Rizqi Lasheva Purnama Putra" required />
+      </div>
+
+      <div class="field">
+        <label for="kelas">Kelas</label>
+        <input id="kelas" type="text" placeholder="TS 4" required />
+      </div>
+
+      <label class="checkbox-row">
+        <input id="autoFillOnLoad" type="checkbox" checked />
+        <span>Isi otomatis saat buka Google Form</span>
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="btn secondary">Simpan Data</button>
+        <button type="button" id="fill-now" class="btn primary">Isi Form Sekarang</button>
+      </div>
+    </form>
+
+    <p id="status" class="status" aria-live="polite"></p>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
