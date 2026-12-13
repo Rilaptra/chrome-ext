@@ -117,6 +117,7 @@ Whenever Riz asks to **modify existing files, create/scaffold project files, del
 
   let isApplying = false;
   let lastAppliedUrl = "";
+  let lastAppliedAt = 0;
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -381,27 +382,66 @@ Whenever Riz asks to **modify existing files, create/scaffold project files, del
 
       await setSystemInstructions();
       lastAppliedUrl = location.href;
+      lastAppliedAt = Date.now();
     } finally {
       isApplying = false;
     }
   }
 
+  function isNewChatResetNeeded() {
+    if (!location.pathname.includes("/prompts/new_chat")) return false;
+    const emptySys = findLeafByText("Optional tone and style instructions for the model");
+    return Boolean(emptySys);
+  }
+
+  function scheduleApply(delayMs = 500) {
+    setTimeout(() => {
+      if (isApplying) return;
+      const urlChanged = location.href !== lastAppliedUrl;
+      const resetDetected = isNewChatResetNeeded() && Date.now() - lastAppliedAt > 3000;
+      if (urlChanged || resetDetected) {
+        applyAllSettings();
+      }
+    }, delayMs);
+  }
+
   function init() {
     applyAllSettings();
 
-    const origPushState = history.pushState;
-    history.pushState = function (...args) {
-      origPushState.apply(this, args);
-      if (location.href !== lastAppliedUrl) {
-        setTimeout(applyAllSettings, 600);
-      }
-    };
+    // Navigation API works across isolated/main worlds in Chrome
+    if (window.navigation) {
+      window.navigation.addEventListener("navigatesuccess", () => {
+        scheduleApply(600);
+      });
+    }
 
     window.addEventListener("popstate", () => {
-      if (location.href !== lastAppliedUrl) {
-        setTimeout(applyAllSettings, 600);
-      }
+      scheduleApply(600);
     });
+
+    // Detect clicks on "New chat" / "Playground" / reset actions even when URL stays /prompts/new_chat
+    document.addEventListener(
+      "click",
+      (e) => {
+        const target = e.target instanceof Element ? e.target.closest("a, button, [role='button']") : null;
+        if (!target) return;
+        const label = `${target.getAttribute("aria-label") || ""} ${target.getAttribute("title") || ""} ${target.textContent || ""}`.toLowerCase();
+        if (/new chat|playground|clear|reset/.test(label)) {
+          lastAppliedUrl = "";
+          scheduleApply(700);
+        }
+      },
+      true
+    );
+
+    // Lightweight fallback watcher for SPA route changes
+    let prevHref = location.href;
+    setInterval(() => {
+      if (location.href !== prevHref) {
+        prevHref = location.href;
+        scheduleApply(600);
+      }
+    }, 1000);
   }
 
   init();

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Rilaptra Master Suite",
-  "version": "1.0.0",
+  "version": "2.0.1",
   "description": "Unified Rilaptra Chrome extension suite: AI Studio Autoset, AI Studio MCP Bridge, GForm Autofill, Z.ai Paste Splitter, and License/Update Controller.",
   "permissions": [
     "storage",
