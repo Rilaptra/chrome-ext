@@ -102,7 +102,12 @@ if ($runningChrome) {
 
 $ProfileArg = "--profile-directory=`"$profileDir`""
 Write-Host "Launching Chrome ($profileDir) with accessibility enabled..." -ForegroundColor Cyan
-Start-Process -FilePath $ChromeExe -ArgumentList $ProfileArg, "--force-renderer-accessibility", "--no-first-run", "--no-default-browser-check", "chrome://extensions/"
+$chromeCmd = "`"$ChromeExe`" $ProfileArg --force-renderer-accessibility --no-first-run --no-default-browser-check chrome://extensions/"
+try {
+    Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $chromeCmd } | Out-Null
+} catch {
+    Start-Process -FilePath $ChromeExe -ArgumentList $ProfileArg, "--force-renderer-accessibility", "--no-first-run", "--no-default-browser-check", "chrome://extensions/"
+}
 
 # Load UI Automation assemblies
 Add-Type -AssemblyName UIAutomationClient
@@ -244,30 +249,45 @@ foreach ($extPath in $ExtDirs) {
         $setOk = $false
         if ($editBox) {
             try {
+                $editBox.SetFocus()
+                Start-Sleep -Milliseconds 100
                 $valPat = $editBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
                 $valPat.SetValue($extPath)
-                $setOk = $true
+                Start-Sleep -Milliseconds 150
+                if ($valPat.Current.Value -eq $extPath) {
+                    $setOk = $true
+                }
             } catch { }
         }
         if (-not $setOk) {
             [System.Windows.Forms.Clipboard]::SetText($extPath)
             Start-Sleep -Milliseconds 150
             [System.Windows.Forms.SendKeys]::SendWait("^a^v")
+            Start-Sleep -Milliseconds 150
         }
 
-        Start-Sleep -Milliseconds 150
         $selectBtn = Find-UIAElement -Parent $dialog -Name "Select Folder" -ControlType ([System.Windows.Automation.ControlType]::Button) -Scope ([System.Windows.Automation.TreeScope]::Children)
-        if ($selectBtn) {
-            try {
-                $selPat = $selectBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-                $selPat.Invoke()
-            } catch {
+        for ($attempt = 0; $attempt -lt 3; $attempt++) {
+            if ($selectBtn) {
+                try {
+                    $selPat = $selectBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                    $selPat.Invoke()
+                } catch {
+                    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+                }
+            } else {
                 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
             }
-        } else {
-            [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+
+            Start-Sleep -Milliseconds 350
+            $stillOpen = $chromeWin.FindFirst([System.Windows.Automation.TreeScope]::Children, $condDialog)
+            if (-not $stillOpen) {
+                $stillOpen = $Root.FindFirst([System.Windows.Automation.TreeScope]::Children, $condDialog)
+            }
+            if (-not $stillOpen) { break }
+            $selectBtn = Find-UIAElement -Parent $stillOpen -Name "Select Folder" -ControlType ([System.Windows.Automation.ControlType]::Button) -Scope ([System.Windows.Automation.TreeScope]::Children)
         }
-        Start-Sleep -Milliseconds 700
+        Start-Sleep -Milliseconds 500
     } else {
         Write-Warning "Folder dialog did not appear for $extPath"
     }
