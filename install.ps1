@@ -72,6 +72,18 @@ if (-not $ChromeExe) {
     exit 0
 }
 
+$profileDir = "Default"
+$localStatePath = Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data\Local State"
+if (Test-Path $localStatePath) {
+    try {
+        $localState = Get-Content -Path $localStatePath -Raw | ConvertFrom-Json
+        if ($localState.profile.last_used) {
+            $profileDir = $localState.profile.last_used
+        }
+    } catch { }
+}
+
 $LoadArg = "--load-extension=" + ($ExtDirs -join ",")
-Write-Host "Launching Chrome with $LoadArg" -ForegroundColor Cyan
-Start-Process -FilePath $ChromeExe -ArgumentList $LoadArg
+$ProfileArg = "--profile-directory=`"$profileDir`""
+Write-Host "Launching Chrome ($profileDir) with $LoadArg" -ForegroundColor Cyan
+Start-Process -FilePath $ChromeExe -ArgumentList $ProfileArg, $LoadArg
