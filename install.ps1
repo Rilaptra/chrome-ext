@@ -3,8 +3,8 @@
     Lightweight Windows installer for Rilaptra/chrome-ext.
 .DESCRIPTION
     Downloads the latest release (or main branch zip) of Rilaptra/chrome-ext,
-    extracts it to $env:LOCALAPPDATA\Rilaptra\chrome-ext, and launches Chrome
-    with --load-extension for every extension folder containing manifest.json.
+    extracts it to $env:LOCALAPPDATA\Rilaptra\chrome-ext, and auto-loads all
+    unpacked extensions into Google Chrome via Windows UI Automation (Chrome 137+).
 #>
 
 $ErrorActionPreference = "Stop"
@@ -56,7 +56,7 @@ if (-not $ExtDirs) {
     exit 1
 }
 
-Write-Host "Loaded $($ExtDirs.Count) extensions:" -ForegroundColor Green
+Write-Host "Found $($ExtDirs.Count) extensions:" -ForegroundColor Green
 $ExtDirs | ForEach-Object { Write-Host "  - $_" }
 
 # Locate Chrome executable
@@ -72,6 +72,7 @@ if (-not $ChromeExe) {
     exit 0
 }
 
+# Determine target profile
 $profileDir = "Default"
 $localStatePath = Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data\Local State"
 if (Test-Path $localStatePath) {
@@ -87,7 +88,130 @@ if (Test-Path $localStatePath) {
     } catch { }
 }
 
-$LoadArg = "--load-extension=" + ($ExtDirs -join ",")
+# Prompt before restarting Chrome if already running (needed for --force-renderer-accessibility)
+$runningChrome = Get-Process -Name "chrome" -ErrorAction SilentlyContinue
+if ($runningChrome) {
+    $ans = Read-Host "Chrome is currently running. Restart Chrome to auto-load extensions? [Y/n]"
+    if ($ans -match "^[nN]") {
+        Write-Host "Skipping Chrome restart. Open chrome://extensions/ and load unpacked from: $InstallDir" -ForegroundColor Yellow
+        exit 0
+    }
+    Stop-Process -Name "chrome" -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+}
+
 $ProfileArg = "--profile-directory=`"$profileDir`""
-Write-Host "Launching Chrome ($profileDir) with $LoadArg" -ForegroundColor Cyan
-Start-Process -FilePath $ChromeExe -ArgumentList $ProfileArg, "`"$LoadArg`"", "--no-first-run", "--no-default-browser-check", "`"chrome://extensions/`""
+Write-Host "Launching Chrome ($profileDir) with accessibility enabled..." -ForegroundColor Cyan
+Start-Process -FilePath $ChromeExe -ArgumentList $ProfileArg, "--force-renderer-accessibility", "--no-first-run", "--no-default-browser-check", "`"chrome://extensions/`""
+
+# Load UI Automation assemblies
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms
+
+$Root = [System.Windows.Automation.AutomationElement]::RootElement
+
+function Find-ChromeExtensionsWindow {
+    param([int]$TimeoutSec = 15)
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        $wins = $Root.FindAll(
+            [System.Windows.Automation.TreeScope]::Children,
+            [System.Windows.Automation.Condition]::TrueCondition
+        )
+        foreach ($w in $wins) {
+            if ($w.Current.Name -like "*Extensions*" -and $w.Current.ClassName -like "Chrome_WidgetWin*") {
+                return $w
+            }
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    return $null
+}
+
+function Find-UIAElement {
+    param(
+        [System.Windows.Automation.AutomationElement]$Parent,
+        [string]$Name,
+        [System.Windows.Automation.ControlType]$ControlType
+    )
+    $condName = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $Name
+    )
+    if ($ControlType) {
+        $condType = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, $ControlType
+        )
+        $cond = New-Object System.Windows.Automation.AndCondition($condName, $condType)
+    } else {
+        $cond = $condName
+    }
+    return $Parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+}
+
+$chromeWin = Find-ChromeExtensionsWindow -TimeoutSec 15
+if (-not $chromeWin) {
+    [System.Windows.Forms.Clipboard]::SetText($InstallDir)
+    Write-Warning "Could not locate Chrome Extensions window. Path copied to clipboard: $InstallDir"
+    exit 0
+}
+
+Start-Sleep -Seconds 1
+
+# Enable Developer mode toggle if off
+$devToggle = Find-UIAElement -Parent $chromeWin -Name "Developer mode" -ControlType ([System.Windows.Automation.ControlType]::CheckBox)
+if (-not $devToggle) {
+    $devToggle = Find-UIAElement -Parent $chromeWin -Name "Developer mode"
+}
+if ($devToggle) {
+    try {
+        $togglePat = $devToggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        if ($togglePat.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) {
+            $togglePat.Toggle()
+            Start-Sleep -Milliseconds 600
+        }
+    } catch { }
+}
+
+# Locate "Load unpacked" button
+$loadBtn = Find-UIAElement -Parent $chromeWin -Name "Load unpacked" -ControlType ([System.Windows.Automation.ControlType]::Button)
+if (-not $loadBtn) {
+    [System.Windows.Forms.Clipboard]::SetText($InstallDir)
+    Write-Warning "Could not locate 'Load unpacked' button (non-English UI or Developer mode off). Path copied to clipboard: $InstallDir"
+    Write-Host "Enable Developer mode and click 'Load unpacked' for each folder in $InstallDir." -ForegroundColor Yellow
+    exit 0
+}
+
+foreach ($extPath in $ExtDirs) {
+    Write-Host "Loading $extPath..." -ForegroundColor Cyan
+    try {
+        $invokePat = $loadBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $invokePat.Invoke()
+    } catch {
+        Write-Warning "Failed to click 'Load unpacked' for $extPath"
+        continue
+    }
+
+    # Wait for Windows folder dialog (#32770)
+    $dialog = $null
+    $deadline = (Get-Date).AddSeconds(8)
+    while ((Get-Date) -lt $deadline) {
+        $condClass = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ClassNameProperty, "#32770"
+        )
+        $dialog = $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condClass)
+        if ($dialog) { break }
+        Start-Sleep -Milliseconds 250
+    }
+
+    if ($dialog) {
+        [System.Windows.Forms.Clipboard]::SetText($extPath)
+        Start-Sleep -Milliseconds 200
+        [System.Windows.Forms.SendKeys]::SendWait("^v{ENTER}")
+        Start-Sleep -Milliseconds 800
+    } else {
+        Write-Warning "Folder dialog did not appear for $extPath"
+    }
+}
+
+Write-Host "Done! All extensions processed." -ForegroundColor Green
