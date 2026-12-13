@@ -184,6 +184,11 @@ if (-not $loadBtn) {
 
 foreach ($extPath in $ExtDirs) {
     Write-Host "Loading $extPath..." -ForegroundColor Cyan
+    $loadBtn = Find-UIAElement -Parent $chromeWin -Name "Load unpacked" -ControlType ([System.Windows.Automation.ControlType]::Button)
+    if (-not $loadBtn) {
+        Write-Warning "Could not re-locate 'Load unpacked' button for $extPath"
+        continue
+    }
     try {
         $invokePat = $loadBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
         $invokePat.Invoke()
@@ -192,22 +197,54 @@ foreach ($extPath in $ExtDirs) {
         continue
     }
 
-    # Wait for Windows folder dialog (#32770)
+    # Wait for Windows folder dialog (#32770) as a child of Chrome or Root
     $dialog = $null
+    $condClass = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ClassNameProperty, "#32770"
+    )
     $deadline = (Get-Date).AddSeconds(8)
     while ((Get-Date) -lt $deadline) {
-        $condClass = New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::ClassNameProperty, "#32770"
-        )
-        $dialog = $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condClass)
+        $dialog = $chromeWin.FindFirst([System.Windows.Automation.TreeScope]::Children, $condClass)
+        if (-not $dialog) {
+            $dialog = $Root.FindFirst([System.Windows.Automation.TreeScope]::Children, $condClass)
+        }
         if ($dialog) { break }
-        Start-Sleep -Milliseconds 250
+        Start-Sleep -Milliseconds 200
     }
 
     if ($dialog) {
-        [System.Windows.Forms.Clipboard]::SetText($extPath)
+        $editCond = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Edit
+        )
+        $editBox = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $editCond)
+        $setOk = $false
+        if ($editBox) {
+            try {
+                $editBox.SetFocus()
+                $valPat = $editBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+                $valPat.SetValue($extPath)
+                $setOk = $true
+            } catch { }
+        }
+        if (-not $setOk) {
+            [System.Windows.Forms.Clipboard]::SetText($extPath)
+            Start-Sleep -Milliseconds 150
+            [System.Windows.Forms.SendKeys]::SendWait("^a^v")
+        }
+
         Start-Sleep -Milliseconds 200
-        [System.Windows.Forms.SendKeys]::SendWait("^v{ENTER}")
+        $selectBtn = Find-UIAElement -Parent $dialog -Name "Select Folder" -ControlType ([System.Windows.Automation.ControlType]::Button)
+        if ($selectBtn) {
+            try {
+                $selPat = $selectBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                $selPat.Invoke()
+            } catch {
+                [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+            }
+        } else {
+            [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+        }
         Start-Sleep -Milliseconds 800
     } else {
         Write-Warning "Folder dialog did not appear for $extPath"
