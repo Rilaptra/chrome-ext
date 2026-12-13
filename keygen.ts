@@ -1,30 +1,25 @@
-const SALT = "RILAPTRA_EXT_SALT_2026";
-const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const LICENSE_SALT = "RILAPTRA_EXT_SALT_2026";
 
-function randomSegment(length = 8): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(length));
-  return Array.from(bytes, (b) => CHARS[b % CHARS.length]).join("");
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const hash = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hash))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-async function generateKey(): Promise<string> {
-  while (true) {
-    const key = `RILAPTRA-${randomSegment()}-${randomSegment()}`;
-    const hash = await sha256Hex(key + SALT);
-    if (hash.startsWith("00")) {
-      return key;
-    }
+function simpleCryptHash(input: string): string {
+  let h1 = 5381;
+  let h2 = 1777;
+  for (let i = 0; i < input.length; i++) {
+    const cVal = input.charCodeAt(i);
+    h1 = ((h1 * 33) ^ cVal) & 0x7fffffff;
+    h2 = ((h2 * 37) ^ (cVal * 11)) & 0x7fffffff;
   }
+  return (h1.toString(16) + h2.toString(16)).toUpperCase().slice(0, 8);
 }
 
-const count = Math.max(1, parseInt(Bun.argv[2] || "1", 10) || 1);
-for (let i = 0; i < count; i++) {
-  console.log(await generateKey());
+let hwid = (Bun.argv[2] || "").trim().toUpperCase();
+if (!hwid) {
+  hwid = (prompt("Enter 6-char HWID:") || "").trim().toUpperCase();
 }
+
+if (!/^[A-F0-9]{6}$/.test(hwid)) {
+  console.error("Error: HWID must be a 6-character uppercase hex string (e.g. A1B2C3).");
+  process.exit(1);
+}
+
+const hash = simpleCryptHash(hwid + LICENSE_SALT);
+console.log(`ERZ-${hwid}-${hash}-PRO`);

@@ -6,12 +6,13 @@ const KNOWN_PREFIXES = [
   "rilaptra"
 ];
 
-const LICENSE_STORAGE_KEY = "rilaptra_license_key";
 const LICENSE_SALT = "RILAPTRA_EXT_SALT_2026";
-const LICENSE_PATTERN = /^RILAPTRA-[A-Z0-9]{8}-[A-Z0-9]{8}$/;
+const OWNER_MASTER_KEY = "RILAPTRA-OWNER-MASTER-2026";
+const LICENSE_TTL_MS = 86400000; // 24 hours
 
 const lockScreenEl = document.getElementById("lockScreen");
 const unlockedViewEl = document.getElementById("unlockedView");
+const hwidDisplayEl = document.getElementById("hwidDisplay");
 const licenseInputEl = document.getElementById("licenseInput");
 const activateBtn = document.getElementById("activateBtn");
 const lockErrorEl = document.getElementById("lockError");
@@ -107,25 +108,43 @@ function renderRelease(release) {
   releaseBoxEl.classList.add("visible");
 }
 
-async function sha256Hex(text) {
-  const data = new TextEncoder().encode(text);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+function simpleCryptHash(input) {
+  let h1 = 5381;
+  let h2 = 1777;
+  for (let i = 0; i < input.length; i++) {
+    const cVal = input.charCodeAt(i);
+    h1 = ((h1 * 33) ^ cVal) & 0x7fffffff;
+    h2 = ((h2 * 37) ^ (cVal * 11)) & 0x7fffffff;
+  }
+  return (h1.toString(16) + h2.toString(16)).toUpperCase().slice(0, 8);
 }
 
-async function isValidLicenseKey(rawKey) {
+async function getOrCreateHwid() {
+  const { hwid } = await chrome.storage.local.get("hwid");
+  if (hwid && /^[A-F0-9]{6}$/.test(hwid)) {
+    return hwid;
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(3));
+  const newHwid = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+  await chrome.storage.local.set({ hwid: newHwid });
+  return newHwid;
+}
+
+function isValidLicenseKey(rawKey, hwid) {
   const key = (rawKey || "").trim().toUpperCase();
-  if (!LICENSE_PATTERN.test(key)) return false;
-  const hash = await sha256Hex(key + LICENSE_SALT);
-  return hash.startsWith("00");
+  if (!key) return false;
+  if (key === OWNER_MASTER_KEY) return true;
+  const expectedKey = `ERZ-${hwid}-${simpleCryptHash(hwid + LICENSE_SALT)}-PRO`;
+  return key === expectedKey;
 }
 
-function showLockScreen() {
+function showLockScreen(hwid) {
   unlockedViewEl.classList.add("hidden");
   lockScreenEl.classList.remove("hidden");
   extCountEl.textContent = "Locked";
+  hwidDisplayEl.textContent = hwid;
   lockErrorEl.textContent = "";
 }
 
@@ -151,12 +170,16 @@ async function showUnlockedView() {
 
 async function handleActivate() {
   lockErrorEl.textContent = "";
+  const hwid = await getOrCreateHwid();
   const key = licenseInputEl.value.trim().toUpperCase();
-  if (!(await isValidLicenseKey(key))) {
+  if (!isValidLicenseKey(key, hwid)) {
     lockErrorEl.textContent = "Invalid license key.";
     return;
   }
-  await chrome.storage.local.set({ [LICENSE_STORAGE_KEY]: key });
+  await chrome.storage.local.set({
+    licenseKey: key,
+    licenseActivatedAt: Date.now()
+  });
   licenseInputEl.value = "";
   await showUnlockedView();
 }
@@ -167,16 +190,25 @@ licenseInputEl.addEventListener("keydown", (e) => {
 });
 
 lockBtn.addEventListener("click", async () => {
-  await chrome.storage.local.remove(LICENSE_STORAGE_KEY);
-  showLockScreen();
+  await chrome.storage.local.remove(["licenseKey", "licenseActivatedAt"]);
+  const hwid = await getOrCreateHwid();
+  showLockScreen(hwid);
 });
 
 async function init() {
-  const stored = await chrome.storage.local.get(LICENSE_STORAGE_KEY);
-  if (await isValidLicenseKey(stored[LICENSE_STORAGE_KEY])) {
+  const hwid = await getOrCreateHwid();
+  const { licenseKey, licenseActivatedAt } = await chrome.storage.local.get([
+    "licenseKey",
+    "licenseActivatedAt"
+  ]);
+  const isFresh =
+    typeof licenseActivatedAt === "number" &&
+    Date.now() - licenseActivatedAt < LICENSE_TTL_MS;
+
+  if (isFresh && isValidLicenseKey(licenseKey, hwid)) {
     await showUnlockedView();
   } else {
-    showLockScreen();
+    showLockScreen(hwid);
   }
 }
 
