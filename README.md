@@ -16,17 +16,17 @@ Run the single-file installer to download, extract to `%LOCALAPPDATA%\Rilaptra\c
 
 **PowerShell:**
 ```powershell
-irm https://raw.githubusercontent.com/Rilaptra/chrome-ext/main/install.ps1 | iex
+irm "https://raw.githubusercontent.com/Rilaptra/chrome-ext/main/install.ps1?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" | iex
 ```
 
 **Command Prompt (CMD):**
 ```cmd
-powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Rilaptra/chrome-ext/main/install.ps1 | iex"
+powershell -ExecutionPolicy Bypass -Command "irm \"https://raw.githubusercontent.com/Rilaptra/chrome-ext/main/install.ps1?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())\" | iex"
 ```
 
 **Git Bash / WSL / other terminals:**
 ```bash
-powershell.exe -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Rilaptra/chrome-ext/main/install.ps1 | iex"
+powershell.exe -ExecutionPolicy Bypass -Command "irm \"https://raw.githubusercontent.com/Rilaptra/chrome-ext/main/install.ps1?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())\" | iex"
 ```
 
 Or run [`install.ps1`](./install.ps1) locally.

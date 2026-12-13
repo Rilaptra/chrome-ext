@@ -102,7 +102,7 @@ if ($runningChrome) {
 
 $ProfileArg = "--profile-directory=`"$profileDir`""
 Write-Host "Launching Chrome ($profileDir) with accessibility enabled..." -ForegroundColor Cyan
-Start-Process -FilePath $ChromeExe -ArgumentList $ProfileArg, "--force-renderer-accessibility", "--no-first-run", "--no-default-browser-check", "`"chrome://extensions/`""
+Start-Process -FilePath $ChromeExe -ArgumentList $ProfileArg, "--force-renderer-accessibility", "--no-first-run", "--no-default-browser-check", "chrome://extensions/"
 
 # Load UI Automation assemblies
 Add-Type -AssemblyName UIAutomationClient
@@ -111,7 +111,7 @@ Add-Type -AssemblyName System.Windows.Forms
 
 $Root = [System.Windows.Automation.AutomationElement]::RootElement
 
-function Find-ChromeExtensionsWindow {
+function Find-ChromeWindow {
     param([int]$TimeoutSec = 15)
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
@@ -120,11 +120,11 @@ function Find-ChromeExtensionsWindow {
             [System.Windows.Automation.Condition]::TrueCondition
         )
         foreach ($w in $wins) {
-            if ($w.Current.Name -like "*Extensions*" -and $w.Current.ClassName -like "Chrome_WidgetWin*") {
+            if ($w.Current.ClassName -like "Chrome_WidgetWin*" -and $w.Current.Name -like "*Google Chrome*") {
                 return $w
             }
         }
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Milliseconds 400
     }
     return $null
 }
@@ -133,7 +133,8 @@ function Find-UIAElement {
     param(
         [System.Windows.Automation.AutomationElement]$Parent,
         [string]$Name,
-        [System.Windows.Automation.ControlType]$ControlType
+        [System.Windows.Automation.ControlType]$ControlType,
+        [System.Windows.Automation.TreeScope]$Scope = [System.Windows.Automation.TreeScope]::Descendants
     )
     $condName = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::NameProperty, $Name
@@ -146,23 +147,38 @@ function Find-UIAElement {
     } else {
         $cond = $condName
     }
-    return $Parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    return $Parent.FindFirst($Scope, $cond)
 }
 
-$chromeWin = Find-ChromeExtensionsWindow -TimeoutSec 15
+$chromeWin = Find-ChromeWindow -TimeoutSec 15
 if (-not $chromeWin) {
     [System.Windows.Forms.Clipboard]::SetText($InstallDir)
-    Write-Warning "Could not locate Chrome Extensions window. Path copied to clipboard: $InstallDir"
+    Write-Warning "Could not locate Google Chrome window. Path copied to clipboard: $InstallDir"
     exit 0
+}
+
+# Navigate to chrome://extensions/ if not already on Extensions page
+if ($chromeWin.Current.Name -notlike "*Extensions*") {
+    $addrBar = Find-UIAElement -Parent $chromeWin -Name "Address and search bar"
+    if ($addrBar) {
+        try {
+            $valPat = $addrBar.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+            $valPat.SetValue("chrome://extensions/")
+            $addrBar.SetFocus()
+            [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+        } catch { }
+    }
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $deadline) {
+        if ($chromeWin.Current.Name -like "*Extensions*") { break }
+        Start-Sleep -Milliseconds 300
+    }
 }
 
 Start-Sleep -Seconds 1
 
-# Enable Developer mode toggle if off
-$devToggle = Find-UIAElement -Parent $chromeWin -Name "Developer mode" -ControlType ([System.Windows.Automation.ControlType]::CheckBox)
-if (-not $devToggle) {
-    $devToggle = Find-UIAElement -Parent $chromeWin -Name "Developer mode"
-}
+# Enable Developer mode toggle if off (do not restrict ControlType)
+$devToggle = Find-UIAElement -Parent $chromeWin -Name "Developer mode"
 if ($devToggle) {
     try {
         $togglePat = $devToggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
@@ -197,31 +213,37 @@ foreach ($extPath in $ExtDirs) {
         continue
     }
 
-    # Wait for Windows folder dialog (#32770) as a child of Chrome or Root
+    # Wait for Windows folder dialog (#32770 / "Select the extension directory.") as child of Chrome or Root
     $dialog = $null
     $condClass = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ClassNameProperty, "#32770"
     )
+    $condTitle = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, "Select the extension directory."
+    )
+    $condDialog = New-Object System.Windows.Automation.OrCondition($condTitle, $condClass)
     $deadline = (Get-Date).AddSeconds(8)
     while ((Get-Date) -lt $deadline) {
-        $dialog = $chromeWin.FindFirst([System.Windows.Automation.TreeScope]::Children, $condClass)
+        $dialog = $chromeWin.FindFirst([System.Windows.Automation.TreeScope]::Children, $condDialog)
         if (-not $dialog) {
-            $dialog = $Root.FindFirst([System.Windows.Automation.TreeScope]::Children, $condClass)
+            $dialog = $Root.FindFirst([System.Windows.Automation.TreeScope]::Children, $condDialog)
         }
         if ($dialog) { break }
         Start-Sleep -Milliseconds 200
     }
 
     if ($dialog) {
-        $editCond = New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-            [System.Windows.Automation.ControlType]::Edit
-        )
-        $editBox = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $editCond)
+        $editBox = Find-UIAElement -Parent $dialog -Name "Folder:" -ControlType ([System.Windows.Automation.ControlType]::Edit) -Scope ([System.Windows.Automation.TreeScope]::Children)
+        if (-not $editBox) {
+            $editCond = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Edit
+            )
+            $editBox = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Children, $editCond)
+        }
         $setOk = $false
         if ($editBox) {
             try {
-                $editBox.SetFocus()
                 $valPat = $editBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
                 $valPat.SetValue($extPath)
                 $setOk = $true
@@ -233,8 +255,8 @@ foreach ($extPath in $ExtDirs) {
             [System.Windows.Forms.SendKeys]::SendWait("^a^v")
         }
 
-        Start-Sleep -Milliseconds 200
-        $selectBtn = Find-UIAElement -Parent $dialog -Name "Select Folder" -ControlType ([System.Windows.Automation.ControlType]::Button)
+        Start-Sleep -Milliseconds 150
+        $selectBtn = Find-UIAElement -Parent $dialog -Name "Select Folder" -ControlType ([System.Windows.Automation.ControlType]::Button) -Scope ([System.Windows.Automation.TreeScope]::Children)
         if ($selectBtn) {
             try {
                 $selPat = $selectBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
@@ -245,7 +267,7 @@ foreach ($extPath in $ExtDirs) {
         } else {
             [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
         }
-        Start-Sleep -Milliseconds 800
+        Start-Sleep -Milliseconds 700
     } else {
         Write-Warning "Folder dialog did not appear for $extPath"
     }
