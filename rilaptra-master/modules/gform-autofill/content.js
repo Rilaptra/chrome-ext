@@ -1,3 +1,4 @@
+window.__rilaptraGuard?.watchModule('gform-autofill', (active) => { if (!active || window.__rilaptraGformStarted) return; window.__rilaptraGformStarted = true;
 const DEFAULT_DATA = {
   npm: "2505030142",
   nama: "Rizqi Lasheva Purnama Putra",
@@ -141,3 +142,5 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   await new Promise((r) => setTimeout(r, 600));
   await runAutofill(false);
 })();
+
+});

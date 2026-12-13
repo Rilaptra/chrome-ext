@@ -1,3 +1,4 @@
+window.__rilaptraGuard?.watchModule('aistudio-bridge', (active) => { if (!active || window.__erzyshAiStudioBridgeInitialized) return;
 // Content script injected on https://aistudio.google.com/*
 // Renders an isolated Shadow DOM HUD and bridges AI Studio's native Function Calling UI
 // to the MV3 service worker (which performs all MCP HTTP fetch calls).
@@ -2266,3 +2267,5 @@
 
   void bootstrap();
 })();
+
+});

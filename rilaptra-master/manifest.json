@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Rilaptra Master Suite",
+  "version": "1.0.0",
+  "description": "Unified Rilaptra Chrome extension suite: AI Studio Autoset, AI Studio MCP Bridge, GForm Autofill, Z.ai Paste Splitter, and License/Update Controller.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "clipboardWrite",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://aistudio.google.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://erzysh.vercel.app/*",
+    "https://docs.google.com/forms/*",
+    "https://api.github.com/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Rilaptra Master Suite"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://aistudio.google.com/*"],
+      "js": ["modules/guard.js", "modules/aistudio-autoset/content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://aistudio.google.com/*"],
+      "js": ["modules/guard.js", "modules/aistudio-bridge/content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://docs.google.com/forms/*"],
+      "js": ["modules/guard.js", "modules/gform-autofill/content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://chat.z.ai/*"],
+      "js": ["modules/guard.js", "modules/zai-paste-splitter/content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

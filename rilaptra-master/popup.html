@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rilaptra Master Suite</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Rilaptra Master Suite</h1>
+    <span id="extCount" class="badge">Locked</span>
+  </header>
+
+  <section id="lockScreen" class="lock-screen hidden">
+    <div class="lock-title">License Required</div>
+    <div class="lock-desc">Device ID: <strong id="hwidDisplay">------</strong></div>
+    <input id="licenseInput" class="license-input" type="text" placeholder="ERZ-XXXXXX-XXXXXXXX-PRO" autocomplete="off" spellcheck="false" />
+    <button id="activateBtn" class="btn">Activate</button>
+    <div id="lockError" class="status-error"></div>
+  </section>
+
+  <main id="unlockedView" class="hidden">
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="suite">Suite</button>
+      <button class="tab-btn" data-tab="bridge">AI Bridge</button>
+      <button class="tab-btn" data-tab="gform">GForm</button>
+    </nav>
+
+    <!-- Tab 1: Suite -->
+    <section id="tab-suite" class="tab-panel">
+      <div id="extList" class="ext-list"></div>
+
+      <div class="updates-section">
+        <button id="checkUpdatesBtn" class="btn">Check Updates</button>
+        <div id="releaseBox" class="release-box">
+          <div class="release-header">
+            <span id="releaseTag" class="release-tag"></span>
+            <a id="releaseLink" class="release-link" target="_blank" rel="noopener noreferrer">Download</a>
+          </div>
+          <div id="releaseNotes" class="release-notes"></div>
+        </div>
+        <div id="statusError" class="status-error"></div>
+      </div>
+
+      <footer class="footer-actions">
+        <button id="lockBtn" class="btn-secondary">Lock</button>
+      </footer>
+    </section>
+
+    <!-- Tab 2: AI Bridge -->
+    <section id="tab-bridge" class="tab-panel hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span id="status-pill" class="badge">Idle</span>
+        <span id="save-indicator" class="ext-meta"></span>
+      </div>
+
+      <div class="field">
+        <label id="preset-group-label">Endpoint Preset</label>
+        <div class="preset-group" role="group" aria-labelledby="preset-group-label">
+          <button type="button" class="preset-btn" data-preset="local">Local</button>
+          <button type="button" class="preset-btn" data-preset="vercel">Vercel</button>
+          <button type="button" class="preset-btn" data-preset="custom">Custom</button>
+        </div>
+      </div>
+
+      <div id="custom-url-row" class="field hidden">
+        <label for="custom-url-input">Custom MCP URL</label>
+        <input id="custom-url-input" type="text" placeholder="http://127.0.0.1:8787/mcp" />
+      </div>
+
+      <div class="field">
+        <label for="profile-select">Tool Profile</label>
+        <select id="profile-select">
+          <option value="safe">Safe (Read-only)</option>
+          <option value="standard">Standard</option>
+          <option value="full">Full</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="mode-select">Execution Mode</label>
+        <select id="mode-select">
+          <option value="manual">Manual Approval</option>
+          <option value="semi-auto">Semi-Auto (Safe only)</option>
+          <option value="auto">Full Auto</option>
+        </select>
+      </div>
+
+      <div id="mode-warning" class="info-box warn hidden"></div>
+      <div id="mode-info" class="info-box hidden"></div>
+
+      <div class="field">
+        <label for="token-input">Bearer Token (optional)</label>
+        <div class="btn-row">
+          <input id="token-input" type="password" placeholder="Optional MCP token" />
+          <button id="toggle-token-btn" type="button" class="btn-secondary">Show</button>
+        </div>
+      </div>
+
+      <label class="checkbox-row">
+        <input id="auto-submit-checkbox" type="checkbox" />
+        <span>Auto-submit tool results in AI Studio</span>
+      </label>
+
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button id="test-btn" type="button" class="btn">Test Connection</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button id="copy-decls-btn" type="button" class="btn-secondary" style="flex:1;">Copy Declarations</button>
+        <button id="copy-prompt-btn" type="button" class="btn-secondary" style="flex:1;">Copy System Prompt</button>
+      </div>
+
+      <div id="result-box" class="info-box hidden">
+        <div id="result-title" style="font-weight:600;"></div>
+        <div id="result-meta" class="ext-meta"></div>
+        <div id="result-body" style="margin-top:4px;white-space:pre-wrap;"></div>
+      </div>
+
+      <div class="info-box">
+        <div id="endpoint-preview" class="mono-preview"></div>
+        <div id="tools-preview" class="ext-meta" style="margin-top:4px;"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: GForm -->
+    <section id="tab-gform" class="tab-panel hidden">
+      <form id="profile-form">
+        <div class="field">
+          <label for="npm">NPM</label>
+          <input id="npm" type="text" placeholder="2505030142" />
+        </div>
+        <div class="field">
+          <label for="nama">Nama</label>
+          <input id="nama" type="text" placeholder="Rizqi Lasheva Purnama Putra" />
+        </div>
+        <div class="field">
+          <label for="kelas">Kelas</label>
+          <input id="kelas" type="text" placeholder="TS 4" />
+        </div>
+        <label class="checkbox-row">
+          <input id="autoFillOnLoad" type="checkbox" />
+          <span>Auto-fill when Google Form loads</span>
+        </label>
+        <div class="btn-row">
+          <button type="submit" class="btn" style="flex:1;">Save Profile</button>
+          <button id="fill-now" type="button" class="btn-secondary" style="flex:1;">Fill Now</button>
+        </div>
+        <div id="status" class="status-ok"></div>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

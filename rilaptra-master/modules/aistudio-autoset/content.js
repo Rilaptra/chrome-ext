@@ -1,3 +1,4 @@
+window.__rilaptraGuard?.watchModule('aistudio-autoset', (active) => { if (!active || window.__rilaptraAutosetStarted) return; window.__rilaptraAutosetStarted = true;
 (() => {
   "use strict";
 
@@ -405,3 +406,5 @@ Whenever Riz asks to **modify existing files, create/scaffold project files, del
 
   init();
 })();
+
+});

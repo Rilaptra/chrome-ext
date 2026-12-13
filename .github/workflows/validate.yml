@@ -27,6 +27,23 @@ jobs:
               if (!manifest.manifest_version || !manifest.name || !manifest.version) {
                 throw new Error(`Invalid manifest in ${dir.name}`);
               }
-              console.log(`✓ ${dir.name} (v${manifest.version})`);
+              const refs = [];
+              if (manifest.background?.service_worker) refs.push(manifest.background.service_worker);
+              if (manifest.action?.default_popup) refs.push(manifest.action.default_popup);
+              if (Array.isArray(manifest.content_scripts)) {
+                for (const cs of manifest.content_scripts) {
+                  if (Array.isArray(cs.js)) refs.push(...cs.js);
+                }
+              }
+              if (manifest.icons && typeof manifest.icons === "object") {
+                refs.push(...Object.values(manifest.icons));
+              }
+              for (const rel of refs) {
+                const target = join(dir.name, rel);
+                if (!existsSync(target)) {
+                  throw new Error(`Missing referenced file: ${target}`);
+                }
+              }
+              console.log(`✓ ${dir.name} (v${manifest.version}, ${refs.length} refs verified)`);
             }
           '

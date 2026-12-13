@@ -1,18 +1,21 @@
 # chrome-ext
 
-Collection of lightweight, zero-dependency Chrome Extensions (Manifest V3) built by [Rilaptra](https://github.com/Rilaptra).
+Unified Chrome Extension Suite (Manifest V3) built by [Rilaptra](https://github.com/Rilaptra).
 
-## Extensions
+## Rilaptra Master Suite ([`rilaptra-master`](./rilaptra-master))
 
-- [`aistudio-autoset`](./aistudio-autoset) — Automatically applies preferred Run settings and System instructions on Google AI Studio (`aistudio.google.com`).
-- [`aistudio-bridge`](./aistudio-bridge) — Erzysh AI Studio MCP Bridge for connecting Google AI Studio to local MCP servers.
-- [`zai-paste-splitter`](./zai-paste-splitter) — Z.ai Paste Splitter for splitting large pastes into manageable chunks.
-- [`gform-autofill`](./gform-autofill) — GForm Autofill for automatically filling NPM, Nama, and Kelas fields in Google Forms.
-- [`rilaptra-controller`](./rilaptra-controller) — Rilaptra Extension Controller for toggling installed Rilaptra extensions and checking GitHub updates.
+A single lightweight Manifest V3 extension combining all 4 modules behind a unified 3-tab dark popup (**Suite**, **AI Bridge**, **GForm**) and an offline **License Key Gate** (`cihuyyy` or `ERZ-<HWID>-<HASH>-PRO` via [`keygen.ts`](./keygen.ts)):
+
+- **`aistudio-autoset`** — Automatically applies preferred Run settings and System instructions on Google AI Studio (`aistudio.google.com`).
+- **`aistudio-bridge`** — Erzysh AI Studio MCP Bridge for connecting Google AI Studio to local MCP servers.
+- **`zai-paste-splitter`** — Z.ai Paste Splitter for splitting large pastes into manageable chunks on `chat.z.ai`.
+- **`gform-autofill`** — GForm Autofill for automatically filling NPM, Nama, and Kelas fields in Google Forms.
+
+All 4 modules can be toggled ON/OFF individually from the **Suite** tab, which also includes a GitHub Release updater.
 
 ## Quick Install (Windows)
 
-Run the single-file installer to download, extract to `%LOCALAPPDATA%\Rilaptra\chrome-ext`, and launch Chrome with all extensions loaded:
+Run the single-file installer to download, extract to `%LOCALAPPDATA%\Rilaptra\chrome-ext`, and auto-load `rilaptra-master` into Chrome:
 
 **PowerShell:**
 ```powershell
@@ -35,4 +38,4 @@ Or run [`install.ps1`](./install.ps1) locally.
 
 1. Open `chrome://extensions/` in Chrome.
 2. Enable **Developer mode**.
-3. Click **Load unpacked** and select any extension folder inside this repo.
+3. Click **Load unpacked** and select [`rilaptra-master`](./rilaptra-master).
