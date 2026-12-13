@@ -7,7 +7,7 @@ const KNOWN_PREFIXES = [
 ];
 
 const LICENSE_SALT = "RILAPTRA_EXT_SALT_2026";
-const OWNER_MASTER_KEY = "RILAPTRA-OWNER-MASTER-2026";
+const OWNER_MASTER_KEY = "cihuyyy";
 const LICENSE_TTL_MS = 86400000; // 24 hours
 
 const lockScreenEl = document.getElementById("lockScreen");
@@ -133,9 +133,10 @@ async function getOrCreateHwid() {
 }
 
 function isValidLicenseKey(rawKey, hwid) {
-  const key = (rawKey || "").trim().toUpperCase();
-  if (!key) return false;
-  if (key === OWNER_MASTER_KEY) return true;
+  const trimmed = (rawKey || "").trim();
+  if (!trimmed) return false;
+  if (trimmed === OWNER_MASTER_KEY) return true;
+  const key = trimmed.toUpperCase();
   const expectedKey = `ERZ-${hwid}-${simpleCryptHash(hwid + LICENSE_SALT)}-PRO`;
   return key === expectedKey;
 }
@@ -171,11 +172,12 @@ async function showUnlockedView() {
 async function handleActivate() {
   lockErrorEl.textContent = "";
   const hwid = await getOrCreateHwid();
-  const key = licenseInputEl.value.trim().toUpperCase();
-  if (!isValidLicenseKey(key, hwid)) {
+  const rawKey = licenseInputEl.value.trim();
+  if (!isValidLicenseKey(rawKey, hwid)) {
     lockErrorEl.textContent = "Invalid license key.";
     return;
   }
+  const key = rawKey === OWNER_MASTER_KEY ? OWNER_MASTER_KEY : rawKey.toUpperCase();
   await chrome.storage.local.set({
     licenseKey: key,
     licenseActivatedAt: Date.now()
