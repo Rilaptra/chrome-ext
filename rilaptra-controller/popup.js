@@ -6,6 +6,17 @@ const KNOWN_PREFIXES = [
   "rilaptra"
 ];
 
+const LICENSE_STORAGE_KEY = "rilaptra_license_key";
+const LICENSE_SALT = "RILAPTRA_EXT_SALT_2026";
+const LICENSE_PATTERN = /^RILAPTRA-[A-Z0-9]{8}-[A-Z0-9]{8}$/;
+
+const lockScreenEl = document.getElementById("lockScreen");
+const unlockedViewEl = document.getElementById("unlockedView");
+const licenseInputEl = document.getElementById("licenseInput");
+const activateBtn = document.getElementById("activateBtn");
+const lockErrorEl = document.getElementById("lockError");
+const lockBtn = document.getElementById("lockBtn");
+
 const extListEl = document.getElementById("extList");
 const extCountEl = document.getElementById("extCount");
 const checkUpdatesBtn = document.getElementById("checkUpdatesBtn");
@@ -96,7 +107,32 @@ function renderRelease(release) {
   releaseBoxEl.classList.add("visible");
 }
 
-async function init() {
+async function sha256Hex(text) {
+  const data = new TextEncoder().encode(text);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function isValidLicenseKey(rawKey) {
+  const key = (rawKey || "").trim().toUpperCase();
+  if (!LICENSE_PATTERN.test(key)) return false;
+  const hash = await sha256Hex(key + LICENSE_SALT);
+  return hash.startsWith("00");
+}
+
+function showLockScreen() {
+  unlockedViewEl.classList.add("hidden");
+  lockScreenEl.classList.remove("hidden");
+  extCountEl.textContent = "Locked";
+  lockErrorEl.textContent = "";
+}
+
+async function showUnlockedView() {
+  lockScreenEl.classList.add("hidden");
+  unlockedViewEl.classList.remove("hidden");
+
   const all = await chrome.management.getAll();
   const matching = all
     .filter(isRilaptraExtension)
@@ -110,6 +146,37 @@ async function init() {
       await chrome.storage.local.set({ seenReleaseTag: latestRelease.tag });
       chrome.runtime.sendMessage({ type: "CLEAR_BADGE" });
     }
+  }
+}
+
+async function handleActivate() {
+  lockErrorEl.textContent = "";
+  const key = licenseInputEl.value.trim().toUpperCase();
+  if (!(await isValidLicenseKey(key))) {
+    lockErrorEl.textContent = "Invalid license key.";
+    return;
+  }
+  await chrome.storage.local.set({ [LICENSE_STORAGE_KEY]: key });
+  licenseInputEl.value = "";
+  await showUnlockedView();
+}
+
+activateBtn.addEventListener("click", handleActivate);
+licenseInputEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") handleActivate();
+});
+
+lockBtn.addEventListener("click", async () => {
+  await chrome.storage.local.remove(LICENSE_STORAGE_KEY);
+  showLockScreen();
+});
+
+async function init() {
+  const stored = await chrome.storage.local.get(LICENSE_STORAGE_KEY);
+  if (await isValidLicenseKey(stored[LICENSE_STORAGE_KEY])) {
+    await showUnlockedView();
+  } else {
+    showLockScreen();
   }
 }
 

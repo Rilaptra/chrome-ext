@@ -225,27 +225,104 @@
       font-size: 12px;
       margin-top: 8px;
     }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .lock-screen {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .lock-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .lock-desc {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .license-input {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .license-input:focus {
+      border-color: var(--accent);
+    }
+
+    .footer-actions {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
   </style>
 </head>
 <body>
   <header>
     <h1>Rilaptra Controller</h1>
-    <span id="extCount" class="badge">0 extensions</span>
+    <span id="extCount" class="badge">Locked</span>
   </header>
 
-  <div id="extList" class="ext-list"></div>
-
-  <section class="updates-section">
-    <button id="checkUpdatesBtn" class="btn">Check Updates</button>
-    <div id="releaseBox" class="release-box">
-      <div class="release-header">
-        <span id="releaseTag" class="release-tag"></span>
-        <a id="releaseLink" class="release-link" target="_blank" rel="noopener noreferrer">Download</a>
-      </div>
-      <div id="releaseNotes" class="release-notes"></div>
-    </div>
-    <div id="statusError" class="status-error"></div>
+  <section id="lockScreen" class="lock-screen hidden">
+    <div class="lock-title">License Required</div>
+    <div class="lock-desc">Enter your Rilaptra license key to unlock extension controls.</div>
+    <input id="licenseInput" class="license-input" type="text" placeholder="RILAPTRA-XXXXXXXX-XXXXXXXX" autocomplete="off" spellcheck="false" />
+    <button id="activateBtn" class="btn">Activate</button>
+    <div id="lockError" class="status-error"></div>
   </section>
+
+  <main id="unlockedView" class="hidden">
+    <div id="extList" class="ext-list"></div>
+
+    <section class="updates-section">
+      <button id="checkUpdatesBtn" class="btn">Check Updates</button>
+      <div id="releaseBox" class="release-box">
+        <div class="release-header">
+          <span id="releaseTag" class="release-tag"></span>
+          <a id="releaseLink" class="release-link" target="_blank" rel="noopener noreferrer">Download</a>
+        </div>
+        <div id="releaseNotes" class="release-notes"></div>
+      </div>
+      <div id="statusError" class="status-error"></div>
+    </section>
+
+    <footer class="footer-actions">
+      <button id="lockBtn" class="btn-secondary">Deactivate / Lock</button>
+    </footer>
+  </main>
 
   <script src="popup.js"></script>
 </body>
