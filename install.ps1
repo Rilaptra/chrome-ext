@@ -108,12 +108,29 @@ try {
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0updater-host.ps1"
 "@ | Set-Content -Path $UpdaterBat -Encoding ASCII
 
+$AllowedOrigins = @("chrome-extension://mbhoalkbnfbipffgodbaalommoiicafj/")
+$userDataDir = Join-Path $env:LOCALAPPDATA "Google\Chrome\User Data"
+if (Test-Path $userDataDir) {
+    Get-ChildItem -Path $userDataDir -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $spPath = Join-Path $_.FullName "Secure Preferences"
+        if (Test-Path $spPath) {
+            try {
+                $spJson = Get-Content $spPath -Raw | ConvertFrom-Json
+                $spJson.extensions.settings.PSObject.Properties | Where-Object { $_.Value.path -like "*rilaptra-master*" } | ForEach-Object {
+                    $origin = "chrome-extension://$($_.Name)/"
+                    if ($AllowedOrigins -notcontains $origin) { $AllowedOrigins += $origin }
+                }
+            } catch { }
+        }
+    }
+}
+
 @{
     name = "com.rilaptra.updater"
     description = "Rilaptra Master Suite Auto-Updater"
     path = $UpdaterBat
     type = "stdio"
-    allowed_origins = @("chrome-extension://mbhoalkbnfbipffgodbaalommoiicafj/")
+    allowed_origins = $AllowedOrigins
 } | ConvertTo-Json | Set-Content -Path $UpdaterJson -Encoding UTF8
 
 $RegPath = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.rilaptra.updater"
@@ -373,6 +390,16 @@ foreach ($extPath in $ExtDirs) {
     } else {
         Write-Warning "Folder dialog did not appear for $extPath"
     }
+}
+
+# Click Chrome's "Update" button to reload any already-installed unpacked extensions
+$updateBtn = Find-UIAElement -Parent $chromeWin -Name "Update" -ControlType ([System.Windows.Automation.ControlType]::Button)
+if ($updateBtn) {
+    try {
+        $updPat = $updateBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $updPat.Invoke()
+        Start-Sleep -Milliseconds 500
+    } catch { }
 }
 
 Write-Host "Done! All extensions processed." -ForegroundColor Green

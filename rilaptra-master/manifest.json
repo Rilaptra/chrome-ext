@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Rilaptra Master Suite",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA81uLqk5J4ZJrjlqvZOEbjD2QPKv0ZWElc0/1nPWmoNnHOdnRSbL3otBS/OzXzk99DA1bwAfvnnBc9xbaZju1dX1ISltvCtvGt2scl9TlYrI6QM2ov27JgI2LMK8h1J2zdgNfx5MRugjwIEr0YuqaasPhCVVvyHJz69MWayz5AfZkTTibCA9D8OKvuu/e9Yypt6SiTDcnvhXrLSaTXa81NK54buV26evVf7v49WTOu/5iBBHP+mhweFF86Xq/fjJ6wkDli1DGvAuRK0W/H2wrz5OcOtQrdoGB2wWN9otZg1+SEKEzX/7BQZrgzaC+/oEaoydivYqT98Jj+LpE1sloZQIDAQAB",
   "description": "Unified Rilaptra Chrome extension suite: AI Studio Autoset, AI Studio MCP Bridge, GForm Autofill, Z.ai Paste Splitter, and License/Update Controller.",
   "permissions": [
